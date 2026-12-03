@@ -168,7 +168,8 @@
           "low": "Low",
           "medium": "Medium",
           "high": "High",
-          "xhigh": "Max",
+          "xhigh": "Extra high",
+          "max": "Max",
           "auto": "Auto"
         }
       },

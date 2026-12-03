@@ -12,6 +12,9 @@ import {
   type ToolCall,
 } from '@earendil-works/pi-ai'
 
+import { getSupportedThinkingLevels } from '@openchatlab/core'
+import { buildPiModel } from '../../llm-builder'
+import { streamSimple } from '../../pi-runtime'
 import { runAgentCore } from '../core'
 import type { AgentCoreEvent, AgentCoreOptions } from '../types'
 import { countTokens } from '../../tokenizer'
@@ -147,6 +150,62 @@ function createOptions(overrides: Partial<AgentCoreOptions> = {}): AgentCoreOpti
 }
 
 describe('runAgentCore runtime contract', () => {
+  it('sends the selected MiniMax M4 effort and retains reasoning on a replayed tool call', async () => {
+    const piModel = buildPiModel({ provider: 'minimax', model: 'MiniMax-M4' })
+    const levels = getSupportedThinkingLevels(piModel.provider, piModel.id)
+    assert.deepEqual(levels, ['default', 'low', 'medium', 'high', 'xhigh', 'max'])
+
+    for (const thinkingLevel of levels) {
+      const capture: StreamFn = (model, context, options) =>
+        streamSimple(model, context, {
+          ...options,
+          fetch: async (input, init) => {
+            const body = await new Request(input, init).json()
+            assert.equal(body.model, piModel.id)
+            assert.equal(body.max_completion_tokens, 262_144)
+            assert.equal(body.reasoning_effort, thinkingLevel === 'default' ? undefined : thinkingLevel)
+            assert.equal(body.thinking, undefined)
+            assert.equal(body.messages[0].role, 'system')
+            assert.equal(body.messages[1].reasoning_content, 'Check the record.')
+            assert.equal(body.messages[1].tool_calls[0].id, body.messages[2].tool_call_id)
+            const chunk = { choices: [{ index: 0, delta: { content: 'OK' }, finish_reason: 'stop' }] }
+            return new Response(`data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`, {
+              headers: { 'Content-Type': 'text/event-stream' },
+            })
+          },
+        })
+
+      const result = await runAgentCore(
+        createOptions({
+          piModel,
+          thinkingLevel,
+          streamFn: capture,
+          history: [
+            {
+              role: 'assistant',
+              content: '',
+              contentBlocks: [
+                { type: 'think', tag: 'thinking', text: 'Check the record.' },
+                {
+                  type: 'tool',
+                  tool: {
+                    name: 'lookup',
+                    displayName: 'Lookup',
+                    toolCallId: 'call_1',
+                    result: 'found',
+                    status: 'done',
+                  },
+                },
+              ],
+            },
+          ],
+        })
+      )
+      assert.equal(result.error, undefined)
+      assert.equal(result.stopReason, 'stop')
+    }
+  })
+
   it('fits accumulated tool results into each request without changing the transcript', async () => {
     const smallModel = { ...model, contextWindow: 8192, maxTokens: 2048 }
     const text = '订单记录 order details 12345\n'.repeat(300)

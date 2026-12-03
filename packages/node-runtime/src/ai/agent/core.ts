@@ -195,12 +195,10 @@ export async function runAgentCore(options: AgentCoreOptions): Promise<AgentCore
   let hasReachedToolRoundLimit = maxToolRounds <= 0
   let hasCompletedFinalAnswerTurn = false
 
-  // DeepSeek-format APIs require reasoning_content on assistant messages that
-  // precede tool results; build replay options so toPiHistoryMessages includes
-  // persisted thinking blocks in those messages.
-  const thinkingFormat = (piModel.compat as Record<string, unknown> | undefined)?.thinkingFormat
+  // Some chat completions APIs require the original reasoning_content alongside tool calls.
+  const compat = piModel.compat as Record<string, unknown> | undefined
   const replayOptions: ReplayOptions | undefined =
-    piModel.reasoning && thinkingFormat === 'deepseek'
+    piModel.reasoning && (compat?.thinkingFormat === 'deepseek' || compat?.requiresReasoningContentOnAssistantMessages)
       ? {
           modelInfo: { api: piModel.api, provider: piModel.provider, id: piModel.id },
           thinkingSignature: 'reasoning_content',

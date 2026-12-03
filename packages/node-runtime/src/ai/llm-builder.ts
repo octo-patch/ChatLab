@@ -170,11 +170,13 @@ export function buildPiModel(config: PiModelConfig, options?: BuildPiModelOption
     headers: options?.headers,
     reasoning,
     thinkingLevelMap,
-    input: ['text'],
+    input: config.provider === 'minimax' && modelDef?.capabilities.includes('vision') ? ['text', 'image'] : ['text'],
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     contextWindow,
     // Reasoning and visible text share the output budget on compatible APIs.
-    maxTokens: config.maxTokens ?? (reasoning ? 16_384 : 4096),
+    maxTokens: modelDef?.maxOutputTokens
+      ? Math.min(config.maxTokens ?? modelDef.maxOutputTokens, modelDef.maxOutputTokens)
+      : (config.maxTokens ?? (reasoning ? 16_384 : 4096)),
     compat: requiresSystemRole ? { ...compat, supportsDeveloperRole: false } : compat,
   }
 }

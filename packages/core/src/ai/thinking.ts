@@ -19,7 +19,7 @@
  * - 'auto': let the model flexibly decide reasoning intensity
  * - others: specific intensity levels
  */
-export type ThinkingLevel = 'default' | 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'auto'
+export type ThinkingLevel = 'default' | 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'auto'
 
 /** Used internally to categorise a model into a thinking behaviour group. */
 type ThinkingType =
@@ -27,6 +27,7 @@ type ThinkingType =
   | 'qwen' // Qwen/GLM-family: boolean enable_thinking (off/on)
   | 'deepseek_v4' // DeepSeek V4+: thinkingFormat:'deepseek', off/high/xhigh
   | 'deepseek_hybrid' // DeepSeek V3.x hybrid inference: supports auto
+  | 'minimax_m4'
   | 'o_series' // OpenAI o1/o3: can't disable thinking; low/medium/high only
   | 'gpt5' // OpenAI gpt-5 base: can't disable; minimal/low/medium/high
   | 'gpt5_1' // OpenAI gpt-5.1: off→none supported; off/low/medium/high
@@ -46,6 +47,7 @@ const TYPE_LEVELS: Record<ThinkingType, ThinkingLevel[]> = {
   qwen: ['default', 'off', 'high'],
   deepseek_v4: ['default', 'off', 'high', 'xhigh'],
   deepseek_hybrid: ['default', 'off', 'auto'],
+  minimax_m4: ['default', 'low', 'medium', 'high', 'xhigh', 'max'],
   o_series: ['default', 'low', 'medium', 'high'],
   gpt5: ['default', 'minimal', 'low', 'medium', 'high'],
   gpt5_1: ['default', 'off', 'low', 'medium', 'high'],
@@ -191,6 +193,8 @@ function classifyThinkingType(provider: string, modelId: string): ThinkingType {
     return 'none'
   }
 
+  if (prov === 'minimax' && id === 'minimax-m4') return 'minimax_m4'
+
   // ── Models using thinking:{type:'disabled'/'enabled'} format (same as DeepSeek) ──
   if (/\bmimo-v2/i.test(id)) return 'deepseek_hybrid'
   if (/\bminimax-m[123]/i.test(id)) return 'deepseek_hybrid'
@@ -249,6 +253,8 @@ export function isReasoningModel(provider: string, modelId: string): boolean {
 export interface ThinkingCompat {
   thinkingFormat?: 'qwen' | 'deepseek'
   supportsReasoningEffort?: true
+  supportsDeveloperRole?: false
+  requiresReasoningContentOnAssistantMessages?: true
   thinkingLevelMap?: Partial<Record<ThinkingLevel, string | null>>
 }
 
@@ -262,6 +268,15 @@ export function getThinkingCompat(provider: string, modelId: string): ThinkingCo
 
   if (type === 'qwen' || type === 'hunyuan') {
     return { thinkingFormat: 'qwen' }
+  }
+
+  if (type === 'minimax_m4') {
+    return {
+      supportsReasoningEffort: true,
+      supportsDeveloperRole: false,
+      requiresReasoningContentOnAssistantMessages: true,
+      thinkingLevelMap: { off: null, minimal: null, xhigh: 'xhigh', max: 'max' },
+    }
   }
 
   if (type === 'deepseek_v4') {

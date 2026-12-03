@@ -35,6 +35,7 @@ export interface ModelDefinition {
   name: string
   description?: string
   contextWindow?: number
+  maxOutputTokens?: number
   capabilities: ModelCapability[]
   recommendedFor: ModelRecommendedFor[]
   status: ModelStatus
