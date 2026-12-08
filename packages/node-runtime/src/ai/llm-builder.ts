@@ -170,7 +170,7 @@ export function buildPiModel(config: PiModelConfig, options?: BuildPiModelOption
     headers: options?.headers,
     reasoning,
     thinkingLevelMap,
-    input: ['text'],
+    input: config.provider === 'minimax' && modelDef?.capabilities.includes('vision') ? ['text', 'image'] : ['text'],
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     contextWindow,
     // Reasoning and visible text share the output budget on compatible APIs.

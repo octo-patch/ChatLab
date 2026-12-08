@@ -81,6 +81,18 @@ describe('isReasoningModel', () => {
 })
 
 describe('getSupportedThinkingLevels', () => {
+  it('offers only the thinking controls supported by each MiniMax model', () => {
+    assert.deepEqual(getSupportedThinkingLevels('minimax', 'MiniMax-M3'), ['default', 'off'])
+    assert.deepEqual(getSupportedThinkingLevels('minimax', 'MiniMax-M3.1-Flash'), [
+      'default',
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+    ])
+    assert.deepEqual(getThinkingCompat('minimax', 'MiniMax-M3.1-Flash'), { supportsReasoningEffort: true })
+  })
+
   it('returns [] for non-reasoning models', () => {
     assert.deepEqual(getSupportedThinkingLevels('openai', 'gpt-4o'), [])
   })

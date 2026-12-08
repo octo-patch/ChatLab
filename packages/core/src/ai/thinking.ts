@@ -23,6 +23,8 @@ export type ThinkingLevel = 'default' | 'off' | 'minimal' | 'low' | 'medium' | '
 
 /** Used internally to categorise a model into a thinking behaviour group. */
 type ThinkingType =
+  | 'minimax_m3'
+  | 'minimax_flash'
   | 'none' // model is not a reasoning model
   | 'qwen' // Qwen/GLM-family: boolean enable_thinking (off/on)
   | 'deepseek_v4' // DeepSeek V4+: thinkingFormat:'deepseek', off/high/xhigh
@@ -43,6 +45,8 @@ type ThinkingType =
 /** UI options for each type — what the selector will show. */
 const TYPE_LEVELS: Record<ThinkingType, ThinkingLevel[]> = {
   none: [],
+  minimax_m3: ['default', 'off'],
+  minimax_flash: ['default', 'low', 'medium', 'high', 'xhigh'],
   qwen: ['default', 'off', 'high'],
   deepseek_v4: ['default', 'off', 'high', 'xhigh'],
   deepseek_hybrid: ['default', 'off', 'auto'],
@@ -192,6 +196,8 @@ function classifyThinkingType(provider: string, modelId: string): ThinkingType {
   }
 
   // ── Models using thinking:{type:'disabled'/'enabled'} format (same as DeepSeek) ──
+  if (prov === 'minimax' && id === 'minimax-m3.1-flash') return 'minimax_flash'
+  if (prov === 'minimax' && id === 'minimax-m3') return 'minimax_m3'
   if (/\bmimo-v2/i.test(id)) return 'deepseek_hybrid'
   if (/\bminimax-m[123]/i.test(id)) return 'deepseek_hybrid'
   if (/\bseed-oss/i.test(id)) return 'deepseek_hybrid'
@@ -271,7 +277,7 @@ export function getThinkingCompat(provider: string, modelId: string): ThinkingCo
     }
   }
 
-  if (type === 'deepseek_hybrid') {
+  if (type === 'deepseek_hybrid' || type === 'minimax_m3') {
     return {
       thinkingFormat: 'deepseek',
       thinkingLevelMap: { auto: 'auto', high: 'high', minimal: null, low: null, medium: null, xhigh: null },

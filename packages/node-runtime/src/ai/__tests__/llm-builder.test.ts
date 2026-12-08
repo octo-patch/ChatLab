@@ -29,6 +29,15 @@ describe('normalizeOpenAICompatibleBaseUrl', () => {
 })
 
 describe('buildPiModel', () => {
+  it('uses the MiniMax model catalog for image input and context limits', () => {
+    for (const modelId of ['MiniMax-M3.1-Flash', 'MiniMax-M3']) {
+      const model = buildPiModel({ provider: 'minimax', model: modelId })
+      assert.deepEqual(model.input, ['text', 'image'])
+      assert.equal(model.contextWindow, 1_000_000)
+      assert.equal(model.reasoning, true)
+    }
+  })
+
   it('reserves output space for reasoning while preserving explicit limits', () => {
     for (const config of [
       { provider: 'deepseek', model: 'deepseek-v4-flash' },
